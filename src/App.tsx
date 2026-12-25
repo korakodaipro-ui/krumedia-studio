@@ -33,6 +33,12 @@ import type {
 import { Navbar } from './components/Navbar';
 import { DynamicToast } from './components/DynamicToast';
 import { SpotlightCard } from './components/SpotlightCard';
+import {
+  AmbientCanvas,
+  BlurRevealText,
+  ScrollProgressHairline,
+  ScrollTopOrb,
+} from './components/MotionPrimitives';
 import { HomeView } from './components/HomeView';
 import { TopicDetailView } from './components/TopicDetailView';
 import { VideoLessonView } from './components/VideoLessonView';
@@ -64,9 +70,23 @@ export const App: React.FC = () => {
   const [selectedTopicId, setSelectedTopicId] = useState<string | null>(null);
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
   const [adminTab, setAdminTab] = useState<AdminTab>('banner');
+  const [videoTopicFilter, setVideoTopicFilter] = useState<string>('all');
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
 
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<ToastNotice | null>(null);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', theme === 'dark' ? '#090A0D' : '#F7F8FB');
+    }
+  }, [theme]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
+  }, []);
 
   const notify = useCallback((message: string, tone: 'neutral' | 'success' | 'error' = 'neutral') => {
     const id = Date.now();
@@ -761,250 +781,304 @@ export const App: React.FC = () => {
     ? activeLessons.filter((l) => l.topicId === currentLesson.topicId)
     : [];
 
+  const filteredAllVideos =
+    videoTopicFilter === 'all'
+      ? activeLessons
+      : activeLessons.filter((l) => l.topicId === videoTopicFilter);
+
+  const pageTransition = {
+    initial: { opacity: 0, y: 18, scale: 0.985, filter: 'blur(8px)' },
+    animate: { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' },
+    exit: { opacity: 0, y: -12, scale: 0.99, filter: 'blur(6px)' },
+    transition: { duration: 0.34, ease: [0.22, 1, 0.36, 1] as const },
+  };
+
   return (
-    <div className="app-shell">
-      <DynamicToast notice={notice} />
+    <>
+      <AmbientCanvas />
+      <ScrollProgressHairline />
 
-      <Navbar
-        siteTitle={activeSiteConfig.siteTitle}
-        activeView={view}
-        onNavigate={(target) => {
-          if (target === 'home') openHome();
-          else if (target === 'topics') openTopicsList();
-          else if (target === 'videos') openVideosList();
-          else openAdmin(adminTab);
-        }}
-        onCopyShareLink={copyCurrentUrl}
-      />
+      <div className="app-shell">
+        <DynamicToast notice={notice} />
 
-      <main className="page-container">
-        <AnimatePresence mode="wait">
-          {view === 'home' && (
-            <motion.div
-              key="view-home"
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <HomeView
-                siteConfig={activeSiteConfig}
-                topics={activeTopics}
-                lessons={activeLessons}
-                onSelectTopic={openTopic}
-                onSelectLesson={openLesson}
-                onOpenBannerEditor={() => openAdmin('banner')}
-                onViewAllTopics={openTopicsList}
-                onViewAllVideos={openVideosList}
-              />
-            </motion.div>
-          )}
+        <Navbar
+          siteTitle={activeSiteConfig.siteTitle}
+          activeView={view}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          onNavigate={(target) => {
+            if (target === 'home') openHome();
+            else if (target === 'topics') openTopicsList();
+            else if (target === 'videos') openVideosList();
+            else openAdmin(adminTab);
+          }}
+          onCopyShareLink={copyCurrentUrl}
+        />
 
-          {view === 'topics' && (
-            <motion.div
-              key="view-topics"
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <div className="section-head">
-                <div>
-                  <h1 className="section-title" style={{ fontSize: 'clamp(1.6rem, 2.8vw, 2.1rem)' }}>
-                    หัวข้อการสอนทั้งหมด
-                  </h1>
-                  <p className="section-desc">
-                    เลือกหัวข้อการสอนเพื่อเข้าดูแบนเนอร์และวิดีโอบทเรียนแต่ละลำดับ
-                  </p>
+        <main className="page-container">
+          <AnimatePresence mode="wait">
+            {view === 'home' && (
+              <motion.div key="view-home" {...pageTransition}>
+                <HomeView
+                  siteConfig={activeSiteConfig}
+                  topics={activeTopics}
+                  lessons={activeLessons}
+                  onSelectTopic={openTopic}
+                  onSelectLesson={openLesson}
+                  onOpenBannerEditor={() => openAdmin('banner')}
+                  onViewAllTopics={openTopicsList}
+                  onViewAllVideos={openVideosList}
+                />
+              </motion.div>
+            )}
+
+            {view === 'topics' && (
+              <motion.div key="view-topics" {...pageTransition}>
+                <div className="section-head">
+                  <div>
+                    <BlurRevealText
+                      text="หัวข้อการสอนทั้งหมด"
+                      as="h1"
+                      className="section-title"
+                    />
+                    <p className="section-desc">
+                      เลือกหัวข้อการสอนเพื่อเข้าดูแบนเนอร์และวิดีโอบทเรียนแต่ละลำดับ
+                    </p>
+                  </div>
                 </div>
-              </div>
 
-              <div className="banners-grid">
-                {activeTopics.map((topic, idx) => {
-                  const img = resolveImageUrl(topic.bannerUrl);
-                  const count = activeLessons.filter((l) => l.topicId === topic.id).length;
-                  return (
-                    <SpotlightCard key={topic.id}>
-                      <button
-                        type="button"
-                        onClick={() => openTopic(topic.id)}
-                        className="topic-card-btn"
+                <div className="banners-grid">
+                  {activeTopics.map((topic, idx) => {
+                    const img = resolveImageUrl(topic.bannerUrl);
+                    const count = activeLessons.filter((l) => l.topicId === topic.id).length;
+                    return (
+                      <motion.div
+                        key={topic.id}
+                        initial={{ opacity: 0, y: 22, scale: 0.96 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        transition={{
+                          type: 'spring',
+                          stiffness: 280,
+                          damping: 26,
+                          delay: Math.min(idx * 0.07, 0.28),
+                        }}
                       >
-                        <div className="banner-card-media">
-                          {img ? (
-                            <img src={img} alt={topic.title} loading="lazy" />
-                          ) : (
-                            <div className="blank-card-slot is-large">
-                              <span className="blank-slot-index">
-                                {String(topic.order || idx + 1).padStart(2, '0')}
-                              </span>
-                              <span className="blank-slot-label">พื้นที่รูปหัวข้อ</span>
+                        <SpotlightCard>
+                          <button
+                            type="button"
+                            onClick={() => openTopic(topic.id)}
+                            className="topic-card-btn"
+                          >
+                            <div className="banner-card-media">
+                              {img ? (
+                                <img src={img} alt={topic.title} loading="lazy" />
+                              ) : (
+                                <div className="blank-card-slot is-large">
+                                  <span className="blank-slot-index">
+                                    {String(topic.order || idx + 1).padStart(2, '0')}
+                                  </span>
+                                  <span className="blank-slot-label">พื้นที่รูปหัวข้อ</span>
+                                </div>
+                              )}
                             </div>
-                          )}
-                        </div>
-                        <div className="banner-card-content">
-                          <div className="banner-step-row">
-                            <span className="topic-category">{topic.category || 'หัวข้อการสอน'}</span>
-                            <span className="topic-count">{count} บทเรียน</span>
-                          </div>
-                          <h2 className="banner-title">{topic.title}</h2>
-                          {topic.subtitle && <p className="banner-preview-text">{topic.subtitle}</p>}
-                        </div>
-                      </button>
-                    </SpotlightCard>
-                  );
-                })}
-              </div>
-            </motion.div>
-          )}
-
-          {view === 'topic-detail' && currentTopic && (
-            <motion.div
-              key={`view-topic-${currentTopic.id}`}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <TopicDetailView
-                topic={currentTopic}
-                lessons={activeLessons.filter((l) => l.topicId === currentTopic.id)}
-                onBack={openHome}
-                onSelectLesson={openLesson}
-                onShareTopic={copyCurrentUrl}
-              />
-            </motion.div>
-          )}
-
-          {view === 'videos' && (
-            <motion.div
-              key="view-videos"
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <div className="section-head">
-                <div>
-                  <h1 className="section-title" style={{ fontSize: 'clamp(1.6rem, 2.8vw, 2.1rem)' }}>
-                    วิดีโอสื่อการสอนทั้งหมด
-                  </h1>
-                  <p className="section-desc">
-                    รวมบทเรียนวิดีโอทุกหัวข้อ กดเพื่อรับชมพร้อมคำชี้แจงได้ทันที
-                  </p>
+                            <div className="banner-card-content">
+                              <div className="banner-step-row">
+                                <span className="topic-category">
+                                  {topic.category || 'หัวข้อการสอน'}
+                                </span>
+                                <span className="topic-count">{count} บทเรียน</span>
+                              </div>
+                              <h2 className="banner-title">{topic.title}</h2>
+                              {topic.subtitle && (
+                                <p className="banner-preview-text">{topic.subtitle}</p>
+                              )}
+                            </div>
+                          </button>
+                        </SpotlightCard>
+                      </motion.div>
+                    );
+                  })}
                 </div>
-              </div>
+              </motion.div>
+            )}
 
-              <div className="featured-grid">
-                {activeLessons.map((lesson) => {
-                  const img = resolveImageUrl(lesson.bannerImageUrl);
-                  const topicTitle =
-                    activeTopics.find((t) => t.id === lesson.topicId)?.title || 'สื่อการสอน';
-                  return (
-                    <SpotlightCard key={lesson.id}>
-                      <button
+            {view === 'topic-detail' && currentTopic && (
+              <motion.div key={`view-topic-${currentTopic.id}`} {...pageTransition}>
+                <TopicDetailView
+                  topic={currentTopic}
+                  lessons={activeLessons.filter((l) => l.topicId === currentTopic.id)}
+                  onBack={openHome}
+                  onSelectLesson={openLesson}
+                  onShareTopic={copyCurrentUrl}
+                />
+              </motion.div>
+            )}
+
+            {view === 'videos' && (
+              <motion.div key="view-videos" {...pageTransition}>
+                <div className="section-head">
+                  <div>
+                    <BlurRevealText
+                      text="วิดีโอสื่อการสอนทั้งหมด"
+                      as="h1"
+                      className="section-title"
+                    />
+                    <p className="section-desc">
+                      กรองตามหัวข้อการสอน หรือกดที่บทเรียนเพื่อรับชมพร้อมคำชี้แจงได้ทันที
+                    </p>
+                  </div>
+                </div>
+
+                {/* Morphing Topic Filter Chips */}
+                <div className="filter-strip" role="tablist" aria-label="กรองตามหัวข้อ">
+                  {[
+                    { id: 'all', label: `ทั้งหมด (${activeLessons.length})` },
+                    ...activeTopics.map((t) => ({
+                      id: t.id,
+                      label: t.title,
+                    })),
+                  ].map((chip) => {
+                    const active = videoTopicFilter === chip.id;
+                    return (
+                      <motion.button
+                        key={chip.id}
                         type="button"
-                        onClick={() => openLesson(lesson.id)}
-                        className="lesson-card-btn"
+                        whileTap={{ scale: 0.94 }}
+                        onClick={() => setVideoTopicFilter(chip.id)}
+                        className={`filter-chip ${active ? 'active' : ''}`}
                       >
-                        <div className="lesson-card-media">
-                          {img ? (
-                            <img src={img} alt={lesson.bannerTitle} loading="lazy" />
-                          ) : (
-                            <div className="blank-card-slot">
-                              <span className="blank-slot-index">
-                                {String(lesson.order).padStart(2, '0')}
-                              </span>
-                              <span className="blank-slot-label">พื้นที่รูปแบนเนอร์</span>
-                            </div>
-                          )}
-                          <span className="lesson-order-badge">บทที่ {lesson.order}</span>
-                          <span className="lesson-play-badge" aria-hidden="true">
-                            <Play size={16} fill="currentColor" strokeWidth={0} />
-                          </span>
-                        </div>
-                        <div className="lesson-card-body">
-                          <span className="lesson-topic-label">{topicTitle}</span>
-                          <h2 className="lesson-card-title">{lesson.bannerTitle}</h2>
-                          {lesson.summary && <p className="lesson-card-summary">{lesson.summary}</p>}
-                          <div className="lesson-card-footer">
-                            <span>เข้าชมวิดีโอ</span>
-                            <ArrowRight size={15} />
-                          </div>
-                        </div>
-                      </button>
-                    </SpotlightCard>
-                  );
-                })}
-              </div>
-            </motion.div>
-          )}
+                        {active && (
+                          <motion.span
+                            layoutId="video-filter-pill"
+                            className="filter-chip-bg"
+                            transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+                          />
+                        )}
+                        {chip.label}
+                      </motion.button>
+                    );
+                  })}
+                </div>
 
-          {view === 'lesson' && currentLesson && (
-            <motion.div
-              key={`view-lesson-${currentLesson.id}`}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <VideoLessonView
-                lesson={currentLesson}
-                topic={currentLessonTopic}
-                siblingLessons={siblingLessons}
-                onBackToTopic={() =>
-                  currentLessonTopic ? openTopic(currentLessonTopic.id) : openHome()
-                }
-                onSelectLesson={openLesson}
-                onOpenAdminLessons={() => openAdmin('lessons')}
-                onShareLesson={copyCurrentUrl}
-              />
-            </motion.div>
-          )}
+                <motion.div layout className="featured-grid">
+                  <AnimatePresence mode="popLayout">
+                    {filteredAllVideos.map((lesson, idx) => {
+                      const img = resolveImageUrl(lesson.bannerImageUrl);
+                      const topicTitle =
+                        activeTopics.find((t) => t.id === lesson.topicId)?.title || 'สื่อการสอน';
+                      return (
+                        <motion.div
+                          key={lesson.id}
+                          layout
+                          initial={{ opacity: 0, scale: 0.94, y: 18 }}
+                          animate={{ opacity: 1, scale: 1, y: 0 }}
+                          exit={{ opacity: 0, scale: 0.92, y: -10 }}
+                          transition={{
+                            type: 'spring',
+                            stiffness: 300,
+                            damping: 26,
+                            delay: Math.min(idx * 0.05, 0.2),
+                          }}
+                        >
+                          <SpotlightCard>
+                            <button
+                              type="button"
+                              onClick={() => openLesson(lesson.id)}
+                              className="lesson-card-btn"
+                            >
+                              <div className="lesson-card-media">
+                                {img ? (
+                                  <img src={img} alt={lesson.bannerTitle} loading="lazy" />
+                                ) : (
+                                  <div className="blank-card-slot">
+                                    <span className="blank-slot-index">
+                                      {String(lesson.order).padStart(2, '0')}
+                                    </span>
+                                    <span className="blank-slot-label">พื้นที่รูปแบนเนอร์</span>
+                                  </div>
+                                )}
+                                <span className="lesson-order-badge">บทที่ {lesson.order}</span>
+                                <span className="lesson-play-badge" aria-hidden="true">
+                                  <Play size={16} fill="currentColor" strokeWidth={0} />
+                                </span>
+                              </div>
+                              <div className="lesson-card-body">
+                                <span className="lesson-topic-label">{topicTitle}</span>
+                                <h2 className="lesson-card-title">{lesson.bannerTitle}</h2>
+                                {lesson.summary && (
+                                  <p className="lesson-card-summary">{lesson.summary}</p>
+                                )}
+                                <div className="lesson-card-footer">
+                                  <span>เข้าชมวิดีโอ</span>
+                                  <ArrowRight size={15} />
+                                </div>
+                              </div>
+                            </button>
+                          </SpotlightCard>
+                        </motion.div>
+                      );
+                    })}
+                  </AnimatePresence>
+                </motion.div>
+              </motion.div>
+            )}
 
-          {view === 'admin' && (
-            <motion.div
-              key="view-admin"
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <TeacherAdminView
-                user={user}
-                authNoticeUrl={authNoticeUrl}
-                isStudioClaimed={isStudioClaimed}
-                isOwner={isOwner}
-                activeTab={adminTab}
-                onChangeTab={setAdminTab}
-                siteConfig={activeSiteConfig}
-                topics={activeTopics}
-                lessons={activeLessons}
-                teacherSettings={teacherSettings}
-                busy={busy}
-                onSignIn={handleSignIn}
-                onSignOut={handleSignOut}
-                onInitializeStudio={handleInitializeStudio}
-                onSaveSiteConfig={handleSaveSiteConfig}
-                onSaveTopic={handleSaveTopic}
-                onDeleteTopic={handleDeleteTopic}
-                onSaveLesson={handleSaveLesson}
-                onDeleteLesson={handleDeleteLesson}
-                onSaveAppsScriptSettings={handleSaveAppsScriptSettings}
-                onPushAppsScript={handlePushAppsScript}
-                onPullAppsScript={handlePullAppsScript}
-                onNotify={notify}
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </main>
+            {view === 'lesson' && currentLesson && (
+              <motion.div key={`view-lesson-${currentLesson.id}`} {...pageTransition}>
+                <VideoLessonView
+                  lesson={currentLesson}
+                  topic={currentLessonTopic}
+                  siblingLessons={siblingLessons}
+                  onBackToTopic={() =>
+                    currentLessonTopic ? openTopic(currentLessonTopic.id) : openHome()
+                  }
+                  onSelectLesson={openLesson}
+                  onOpenAdminLessons={() => openAdmin('lessons')}
+                  onShareLesson={copyCurrentUrl}
+                />
+              </motion.div>
+            )}
 
-      <footer className="site-footer">
-        <span>{activeSiteConfig.siteTitle}</span>
-        <span>เปิดดูสื่อการสอนได้ทุกคนผ่านลิงก์ • ออกแบบเพื่อการเรียนรู้ที่เรียบง่าย</span>
-      </footer>
-    </div>
+            {view === 'admin' && (
+              <motion.div key="view-admin" {...pageTransition}>
+                <TeacherAdminView
+                  user={user}
+                  authNoticeUrl={authNoticeUrl}
+                  isStudioClaimed={isStudioClaimed}
+                  isOwner={isOwner}
+                  activeTab={adminTab}
+                  onChangeTab={setAdminTab}
+                  siteConfig={activeSiteConfig}
+                  topics={activeTopics}
+                  lessons={activeLessons}
+                  teacherSettings={teacherSettings}
+                  busy={busy}
+                  onSignIn={handleSignIn}
+                  onSignOut={handleSignOut}
+                  onInitializeStudio={handleInitializeStudio}
+                  onSaveSiteConfig={handleSaveSiteConfig}
+                  onSaveTopic={handleSaveTopic}
+                  onDeleteTopic={handleDeleteTopic}
+                  onSaveLesson={handleSaveLesson}
+                  onDeleteLesson={handleDeleteLesson}
+                  onSaveAppsScriptSettings={handleSaveAppsScriptSettings}
+                  onPushAppsScript={handlePushAppsScript}
+                  onPullAppsScript={handlePullAppsScript}
+                  onNotify={notify}
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </main>
+
+        <footer className="site-footer">
+          <span>{activeSiteConfig.siteTitle}</span>
+          <span>เปิดดูสื่อการสอนได้ทุกคนผ่านลิงก์ • ออกแบบเพื่อการเรียนรู้ที่เรียบง่าย</span>
+        </footer>
+
+        <ScrollTopOrb />
+      </div>
+    </>
   );
 };
 

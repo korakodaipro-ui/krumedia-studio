@@ -13,13 +13,17 @@ export const DynamicToast: React.FC<DynamicToastProps> = ({ notice }) => {
         {notice && (
           <motion.div
             key={notice.id}
-            initial={{ opacity: 0, y: -18, scale: 0.9 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -14, scale: 0.92 }}
-            transition={{ type: 'spring', stiffness: 460, damping: 32 }}
+            initial={{ opacity: 0, y: -26, scale: 0.72, filter: 'blur(8px)' }}
+            animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
+            exit={{ opacity: 0, y: -20, scale: 0.8, filter: 'blur(6px)' }}
+            transition={{ type: 'spring', stiffness: 460, damping: 28, mass: 0.7 }}
             className={`dynamic-toast ${notice.tone === 'error' ? 'error' : ''}`.trim()}
           >
-            <span className="dynamic-toast-dot" />
+            <span className="island-wave" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </span>
             <span>{notice.message}</span>
           </motion.div>
         )}

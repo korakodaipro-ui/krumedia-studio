@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import type { User } from 'firebase/auth';
 import {
   Check,
@@ -436,6 +436,14 @@ export const TeacherAdminView: React.FC<TeacherAdminViewProps> = ({
         </aside>
 
         <section className="admin-panel">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeTab}
+              initial={{ opacity: 0, y: 12, filter: 'blur(6px)' }}
+              animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+              exit={{ opacity: 0, y: -8, filter: 'blur(4px)' }}
+              transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+            >
           {/* TAB 1: ฝากลิ้งรูปภาพแบนเนอร์ */}
           {activeTab === 'banner' && (
             <form onSubmit={handleBannerSubmit} className="form-grid">
@@ -1098,6 +1106,8 @@ export const TeacherAdminView: React.FC<TeacherAdminViewProps> = ({
               </pre>
             </div>
           )}
+            </motion.div>
+          </AnimatePresence>
         </section>
       </div>
     </div>

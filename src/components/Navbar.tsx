@@ -1,11 +1,14 @@
 import React from 'react';
-import { motion } from 'framer-motion';
-import { BookOpen, Home, PlayCircle, Share2, SlidersHorizontal } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { BookOpen, Home, Moon, PlayCircle, Share2, SlidersHorizontal, Sun } from 'lucide-react';
 import type { AppView } from '../types';
+import { MagneticButton } from './MotionPrimitives';
 
 interface NavbarProps {
   siteTitle: string;
   activeView: AppView;
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
   onNavigate: (view: 'home' | 'topics' | 'videos' | 'admin') => void;
   onCopyShareLink: () => void;
 }
@@ -32,6 +35,8 @@ function getHighlightedTab(activeView: AppView): 'home' | 'topics' | 'videos' | 
 export const Navbar: React.FC<NavbarProps> = ({
   siteTitle,
   activeView,
+  theme,
+  onToggleTheme,
   onNavigate,
   onCopyShareLink,
 }) => {
@@ -40,16 +45,24 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <>
       <header className="top-nav-wrap">
-        <nav className="top-nav" aria-label="เมนูหลัก">
+        <motion.nav
+          initial={{ opacity: 0, y: -16, filter: 'blur(8px)' }}
+          animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+          transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+          className="top-nav"
+          aria-label="เมนูหลัก"
+        >
           <div className="nav-pills">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const isActive = highlighted === item.id;
               return (
-                <button
+                <motion.button
                   key={item.id}
                   id={`nav-tab-${item.id}`}
                   type="button"
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.95 }}
                   onClick={() => onNavigate(item.id)}
                   className={`nav-pill-btn ${isActive ? 'active' : ''}`}
                 >
@@ -57,14 +70,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                     <motion.span
                       layoutId="top-nav-pill"
                       className="nav-pill-indicator"
-                      transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                      transition={{ type: 'spring', stiffness: 420, damping: 30 }}
                     />
                   )}
                   <span className="nav-circle-icon">
-                    <Icon size={14} strokeWidth={2.1} />
+                    <Icon size={14} strokeWidth={2.2} />
                   </span>
                   <span>{item.label}</span>
-                </button>
+                </motion.button>
               );
             })}
           </div>
@@ -72,7 +85,31 @@ export const Navbar: React.FC<NavbarProps> = ({
           <span className="nav-brand-mobile">{siteTitle}</span>
 
           <div className="nav-actions">
-            <button
+            <motion.button
+              id="btn-toggle-theme"
+              type="button"
+              onClick={onToggleTheme}
+              whileHover={{ scale: 1.08 }}
+              whileTap={{ scale: 0.9 }}
+              className="theme-toggle-btn"
+              title={theme === 'dark' ? 'เปลี่ยนเป็นโหมดสว่าง' : 'เปลี่ยนเป็นโหมดมืด'}
+              aria-label={theme === 'dark' ? 'เปลี่ยนเป็นโหมดสว่าง' : 'เปลี่ยนเป็นโหมดมืด'}
+            >
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span
+                  key={theme}
+                  initial={{ rotate: -80, opacity: 0, scale: 0.5 }}
+                  animate={{ rotate: 0, opacity: 1, scale: 1 }}
+                  exit={{ rotate: 80, opacity: 0, scale: 0.5 }}
+                  transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+                  style={{ display: 'inline-flex' }}
+                >
+                  {theme === 'dark' ? <Sun size={16} strokeWidth={2} /> : <Moon size={16} strokeWidth={2} />}
+                </motion.span>
+              </AnimatePresence>
+            </motion.button>
+
+            <MagneticButton
               id="btn-share-link"
               type="button"
               onClick={onCopyShareLink}
@@ -81,9 +118,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <Share2 size={15} strokeWidth={2} />
               <span>แชร์ลิงก์</span>
-            </button>
+            </MagneticButton>
           </div>
-        </nav>
+        </motion.nav>
       </header>
 
       <nav className="mobile-dock-wrap" aria-label="แถบนำทางมือถือ">
@@ -92,10 +129,11 @@ export const Navbar: React.FC<NavbarProps> = ({
             const Icon = item.icon;
             const isActive = highlighted === item.id;
             return (
-              <button
+              <motion.button
                 key={item.id}
                 id={`mobile-tab-${item.id}`}
                 type="button"
+                whileTap={{ scale: 0.88 }}
                 onClick={() => onNavigate(item.id)}
                 className={`mobile-dock-btn ${isActive ? 'active' : ''}`}
               >
@@ -103,12 +141,18 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <motion.span
                     layoutId="mobile-dock-pill"
                     className="mobile-dock-pill"
-                    transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                    transition={{ type: 'spring', stiffness: 440, damping: 30 }}
                   />
                 )}
-                <Icon size={19} strokeWidth={isActive ? 2.3 : 1.8} />
+                <motion.span
+                  animate={{ scale: isActive ? 1.12 : 1, y: isActive ? -1 : 0 }}
+                  transition={{ type: 'spring', stiffness: 460, damping: 24 }}
+                  style={{ display: 'inline-flex' }}
+                >
+                  <Icon size={19} strokeWidth={isActive ? 2.3 : 1.8} />
+                </motion.span>
                 <span>{item.shortLabel}</span>
-              </button>
+              </motion.button>
             );
           })}
         </div>
