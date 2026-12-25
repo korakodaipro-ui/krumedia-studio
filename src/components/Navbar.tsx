@@ -8,13 +8,14 @@ interface NavbarProps {
   siteTitle: string;
   activeView: AppView;
   theme: 'light' | 'dark';
+  isTeacherAuthorized: boolean;
   onToggleTheme: () => void;
   onNavigate: (view: 'home' | 'topics' | 'videos' | 'admin') => void;
   onCopyShareLink: () => void;
 }
 
-const NAV_ITEMS: Array<{
-  id: 'home' | 'topics' | 'videos' | 'admin';
+const PUBLIC_NAV_ITEMS: Array<{
+  id: 'home' | 'topics' | 'videos';
   label: string;
   shortLabel: string;
   icon: React.ComponentType<{ size?: number; strokeWidth?: number }>;
@@ -22,8 +23,14 @@ const NAV_ITEMS: Array<{
   { id: 'home', label: 'หน้าหลัก', shortLabel: 'หน้าหลัก', icon: Home },
   { id: 'topics', label: 'หัวข้อการสอน', shortLabel: 'หัวข้อ', icon: BookOpen },
   { id: 'videos', label: 'วิดีโอสื่อการสอน', shortLabel: 'วิดีโอ', icon: PlayCircle },
-  { id: 'admin', label: 'หลังบ้านคุณครู', shortLabel: 'หลังบ้าน', icon: SlidersHorizontal },
 ];
+
+const TEACHER_NAV_ITEM = {
+  id: 'admin' as const,
+  label: 'หลังบ้านคุณครู',
+  shortLabel: 'หลังบ้าน',
+  icon: SlidersHorizontal,
+};
 
 function getHighlightedTab(activeView: AppView): 'home' | 'topics' | 'videos' | 'admin' {
   if (activeView === 'topic-detail' || activeView === 'topics') return 'topics';
@@ -36,11 +43,15 @@ export const Navbar: React.FC<NavbarProps> = ({
   siteTitle,
   activeView,
   theme,
+  isTeacherAuthorized,
   onToggleTheme,
   onNavigate,
   onCopyShareLink,
 }) => {
   const highlighted = getHighlightedTab(activeView);
+  const navItems = isTeacherAuthorized
+    ? [...PUBLIC_NAV_ITEMS, TEACHER_NAV_ITEM]
+    : PUBLIC_NAV_ITEMS;
 
   return (
     <>
@@ -53,7 +64,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           aria-label="เมนูหลัก"
         >
           <div className="nav-pills">
-            {NAV_ITEMS.map((item) => {
+            {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = highlighted === item.id;
               return (
@@ -124,8 +135,11 @@ export const Navbar: React.FC<NavbarProps> = ({
       </header>
 
       <nav className="mobile-dock-wrap" aria-label="แถบนำทางมือถือ">
-        <div className="mobile-dock">
-          {NAV_ITEMS.map((item) => {
+        <div
+          className="mobile-dock"
+          style={{ gridTemplateColumns: `repeat(${navItems.length}, 1fr)` }}
+        >
+          {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = highlighted === item.id;
             return (

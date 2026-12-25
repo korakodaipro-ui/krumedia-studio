@@ -16,11 +16,11 @@ import {
   writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
-import { ArrowRight, Play } from 'lucide-react';
+import { ArrowRight, Lock, Play } from 'lucide-react';
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from './lib/firebase';
 import { DEFAULT_LESSONS, DEFAULT_SITE_CONFIG, DEFAULT_TOPICS } from './lib/seedData';
 import { isSafeMediaUrl, resolveImageUrl } from './lib/mediaUtils';
-import { pullFromAppsScript, pushToAppsScript } from './lib/appsScript';
+import { isValidAppsScriptUrl, pullFromAppsScript, pushToAppsScript } from './lib/appsScript';
 import type {
   AdminTab,
   AppView,
@@ -213,8 +213,12 @@ export const App: React.FC = () => {
     };
   }, []);
 
+  const TEACHER_ADMIN_EMAIL = 'jiraphat202551@gmail.com';
+  const isTeacherAuthorized = Boolean(
+    user && user.email?.toLowerCase() === TEACHER_ADMIN_EMAIL && user.emailVerified,
+  );
   const isStudioClaimed = Boolean(siteConfigDoc && siteConfigDoc.ownerId);
-  const isOwner = Boolean(user && siteConfigDoc?.ownerId === user.uid);
+  const isOwner = Boolean(isTeacherAuthorized && siteConfigDoc?.ownerId === user?.uid);
 
   const activeSiteConfig = useMemo<SiteConfig>(
     () => siteConfigDoc || DEFAULT_SITE_CONFIG,
@@ -373,6 +377,45 @@ export const App: React.FC = () => {
     }
   };
 
+  const triggerAutoSyncIfEnabled = useCallback(
+    async (
+      signedUser: User,
+      nextConfig: SiteConfig,
+      nextTopics: Topic[],
+      nextLessons: Lesson[],
+    ) => {
+      const targetUrl = teacherSettings?.appsScriptUrl?.trim() || '';
+      const shouldAutoSync = teacherSettings?.autoSync !== false;
+      if (!shouldAutoSync || !isValidAppsScriptUrl(targetUrl)) return;
+
+      try {
+        const result = await pushToAppsScript(targetUrl, {
+          siteConfig: {
+            siteTitle: nextConfig.siteTitle,
+            siteSubtitle: nextConfig.siteSubtitle,
+            heroImageUrl: nextConfig.heroImageUrl,
+            heroCaption: nextConfig.heroCaption,
+            updatedAt: nextConfig.updatedAt,
+          },
+          topics: nextTopics.map(({ ownerId: _o, ...rest }) => rest),
+          lessons: nextLessons.map(({ ownerId: _o, ...rest }) => rest),
+        });
+        const syncedAt = result.syncedAt || new Date().toISOString();
+        await setDoc(doc(db, 'teacherSettings', signedUser.uid), {
+          ownerId: signedUser.uid,
+          appsScriptUrl: targetUrl.slice(0, 1000),
+          sheetName: teacherSettings?.sheetName || '',
+          autoSync: true,
+          lastSyncedAt: syncedAt,
+          updatedAt: syncedAt,
+        });
+      } catch {
+        notify('บันทึกบนเว็บแล้ว (ซิงก์ไป Google Sheets ไม่สำเร็จ ลองกดซิงก์อีกครั้งในแท็บ 4)', 'error');
+      }
+    },
+    [teacherSettings, notify],
+  );
+
   const handleSaveSiteConfig = async (data: {
     siteTitle: string;
     siteSubtitle: string;
@@ -383,6 +426,7 @@ export const App: React.FC = () => {
     try {
       const signed = await ensureTeacherSignedIn();
       if (!signed) return;
+      const now = new Date().toISOString();
       if (!siteConfigDoc?.ownerId) {
         await bootstrapStudioIfNeeded(signed, data);
       } else {
@@ -392,9 +436,16 @@ export const App: React.FC = () => {
         }
         await updateDoc(doc(db, 'siteConfig', 'main'), {
           ...data,
-          updatedAt: new Date().toISOString(),
+          updatedAt: now,
         });
       }
+      const nextConfig: SiteConfig = {
+        ...activeSiteConfig,
+        ownerId: signed.uid,
+        ...data,
+        updatedAt: now,
+      };
+      await triggerAutoSyncIfEnabled(signed, nextConfig, activeTopics, activeLessons);
       notify('บันทึกแบนเนอร์และข้อมูลหน้าหลักแล้ว', 'success');
     } catch (err) {
       notify('บันทึกไม่สำเร็จ กรุณาตรวจสอบสิทธิ์บัญชี', 'error');
@@ -428,17 +479,29 @@ export const App: React.FC = () => {
         updatedAt: now,
       };
 
+      let nextTopics: Topic[];
       if (editingId) {
         await updateDoc(doc(db, 'topics', editingId), payload);
+        nextTopics = activeTopics.map((t) =>
+          t.id === editingId ? { ...t, ...payload } : t,
+        );
       } else {
         const targetId = makeDocId('topic');
+        const createdTopic: Topic = {
+          id: targetId,
+          ownerId: signed.uid,
+          ...payload,
+          createdAt: now,
+        };
         await setDoc(doc(db, 'topics', targetId), {
           ownerId: signed.uid,
           ...payload,
           createdAt: now,
         });
+        nextTopics = [...activeTopics, createdTopic];
       }
-      notify(editingId ? 'แก้ไขหัวข้อการสอนแล้ว' : 'เพิ่มหัวข้อการสอนใหม่แล้ว', 'success');
+      await triggerAutoSyncIfEnabled(signed, activeSiteConfig, nextTopics, activeLessons);
+      notify(editingId ? 'แก้ไขหัวข้อการสอนและอัปเดตชีตแล้ว' : 'เพิ่มหัวข้อการสอนและแยกชีตแล้ว', 'success');
     } catch (err) {
       notify('ไม่สามารถบันทึกหัวข้อได้', 'error');
       handleFirestoreError(err, OperationType.WRITE, `topics/${editingId || 'new'}`);
@@ -461,6 +524,9 @@ export const App: React.FC = () => {
         await deleteDoc(doc(db, 'lessons', l.id));
       }
       await deleteDoc(doc(db, 'topics', topicId));
+      const nextTopics = activeTopics.filter((t) => t.id !== topicId);
+      const nextLessons = activeLessons.filter((l) => l.topicId !== topicId);
+      await triggerAutoSyncIfEnabled(signed, activeSiteConfig, nextTopics, nextLessons);
       notify('ลบหัวข้อการสอนแล้ว', 'neutral');
     } catch (err) {
       notify('ไม่สามารถลบหัวข้อได้', 'error');
@@ -499,16 +565,28 @@ export const App: React.FC = () => {
         updatedAt: now,
       };
 
+      let nextLessons: Lesson[];
       if (editingId) {
         await updateDoc(doc(db, 'lessons', editingId), payload);
+        nextLessons = activeLessons.map((l) =>
+          l.id === editingId ? { ...l, ...payload } : l,
+        );
       } else {
         const targetId = makeDocId('lesson');
+        const createdLesson: Lesson = {
+          id: targetId,
+          ownerId: signed.uid,
+          ...payload,
+          createdAt: now,
+        };
         await setDoc(doc(db, 'lessons', targetId), {
           ownerId: signed.uid,
           ...payload,
           createdAt: now,
         });
+        nextLessons = [...activeLessons, createdLesson];
       }
+      await triggerAutoSyncIfEnabled(signed, activeSiteConfig, activeTopics, nextLessons);
       notify(editingId ? 'บันทึกการแก้ไขบทเรียนแล้ว' : 'เพิ่มบทเรียนวิดีโอใหม่แล้ว', 'success');
     } catch (err) {
       notify('ไม่สามารถบันทึกบทเรียนได้', 'error');
@@ -528,6 +606,8 @@ export const App: React.FC = () => {
         return;
       }
       await deleteDoc(doc(db, 'lessons', lessonId));
+      const nextLessons = activeLessons.filter((l) => l.id !== lessonId);
+      await triggerAutoSyncIfEnabled(signed, activeSiteConfig, activeTopics, nextLessons);
       notify('ลบบทเรียนแล้ว', 'neutral');
     } catch (err) {
       notify('ไม่สามารถลบบทเรียนได้', 'error');
@@ -537,7 +617,11 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleSaveAppsScriptSettings = async (appsScriptUrl: string, sheetName: string) => {
+  const handleSaveAppsScriptSettings = async (
+    appsScriptUrl: string,
+    sheetName: string,
+    autoSync: boolean,
+  ) => {
     setBusy(true);
     try {
       const signed = await ensureTeacherSignedIn();
@@ -547,10 +631,11 @@ export const App: React.FC = () => {
         ownerId: signed.uid,
         appsScriptUrl: appsScriptUrl.slice(0, 1000),
         sheetName: sheetName.slice(0, 120),
+        autoSync: Boolean(autoSync),
         lastSyncedAt: teacherSettings?.lastSyncedAt || '',
         updatedAt: now,
       });
-      notify('บันทึกลิงก์ Apps Script แล้ว', 'success');
+      notify('บันทึกการตั้งค่า Apps Script แล้ว', 'success');
     } catch (err) {
       notify('ไม่สามารถบันทึกการตั้งค่า Apps Script ได้', 'error');
       handleFirestoreError(err, OperationType.WRITE, 'teacherSettings');
@@ -580,10 +665,12 @@ export const App: React.FC = () => {
         ownerId: signed.uid,
         appsScriptUrl: appsScriptUrl.slice(0, 1000),
         sheetName: teacherSettings?.sheetName || '',
+        autoSync: teacherSettings?.autoSync ?? true,
         lastSyncedAt: syncedAt,
         updatedAt: syncedAt,
       });
-      notify('ส่งข้อมูลไปยัง Google Sheets เรียบร้อยแล้ว', 'success');
+      const tabCount = result.tabs?.length ?? result.counts?.tabs ?? activeTopics.length;
+      notify(`ส่งข้อมูลและแยกชีตอัตโนมัติ ${tabCount} หัวข้อเรียบร้อยแล้ว`, 'success');
     } catch (err) {
       const message = err instanceof Error ? err.message : 'เชื่อมต่อ Apps Script ไม่สำเร็จ';
       notify(message, 'error');
@@ -659,6 +746,7 @@ export const App: React.FC = () => {
         ownerId: signed.uid,
         appsScriptUrl: appsScriptUrl.slice(0, 1000),
         sheetName: teacherSettings?.sheetName || '',
+        autoSync: teacherSettings?.autoSync ?? true,
         lastSyncedAt: now,
         updatedAt: now,
       });
@@ -805,6 +893,7 @@ export const App: React.FC = () => {
           siteTitle={activeSiteConfig.siteTitle}
           activeView={view}
           theme={theme}
+          isTeacherAuthorized={isTeacherAuthorized}
           onToggleTheme={toggleTheme}
           onNavigate={(target) => {
             if (target === 'home') openHome();
@@ -823,6 +912,7 @@ export const App: React.FC = () => {
                   siteConfig={activeSiteConfig}
                   topics={activeTopics}
                   lessons={activeLessons}
+                  isTeacherAuthorized={isTeacherAuthorized}
                   onSelectTopic={openTopic}
                   onSelectLesson={openLesson}
                   onOpenBannerEditor={() => openAdmin('banner')}
@@ -994,7 +1084,7 @@ export const App: React.FC = () => {
                                     <span className="blank-slot-index">
                                       {String(lesson.order).padStart(2, '0')}
                                     </span>
-                                    <span className="blank-slot-label">พื้นที่รูปแบนเนอร์</span>
+                                    <span className="blank-slot-label">สื่อการสอน</span>
                                   </div>
                                 )}
                                 <span className="lesson-order-badge">บทที่ {lesson.order}</span>
@@ -1029,6 +1119,7 @@ export const App: React.FC = () => {
                   lesson={currentLesson}
                   topic={currentLessonTopic}
                   siblingLessons={siblingLessons}
+                  isTeacherAuthorized={isTeacherAuthorized}
                   onBackToTopic={() =>
                     currentLessonTopic ? openTopic(currentLessonTopic.id) : openHome()
                   }
@@ -1044,10 +1135,12 @@ export const App: React.FC = () => {
                 <TeacherAdminView
                   user={user}
                   authNoticeUrl={authNoticeUrl}
+                  isTeacherAuthorized={isTeacherAuthorized}
                   isStudioClaimed={isStudioClaimed}
                   isOwner={isOwner}
                   activeTab={adminTab}
                   onChangeTab={setAdminTab}
+                  onBackToPublic={openHome}
                   siteConfig={activeSiteConfig}
                   topics={activeTopics}
                   lessons={activeLessons}
@@ -1073,7 +1166,18 @@ export const App: React.FC = () => {
 
         <footer className="site-footer">
           <span>{activeSiteConfig.siteTitle}</span>
-          <span>เปิดดูสื่อการสอนได้ทุกคนผ่านลิงก์ • ออกแบบเพื่อการเรียนรู้ที่เรียบง่าย</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+            <span>โหมดผู้เรียน • เปิดดูสื่อการสอนได้ทันทีผ่านลิงก์</span>
+            <button
+              id="btn-footer-teacher"
+              type="button"
+              onClick={() => openAdmin('banner')}
+              className="footer-teacher-link"
+            >
+              <Lock size={12} />
+              <span>สำหรับผู้สอน</span>
+            </button>
+          </div>
         </footer>
 
         <ScrollTopOrb />

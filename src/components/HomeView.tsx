@@ -7,7 +7,7 @@ import {
   useSpring,
   useTransform,
 } from 'framer-motion';
-import { ArrowRight, ImagePlus, Play } from 'lucide-react';
+import { ArrowRight, BookOpen, ImagePlus, Play } from 'lucide-react';
 import type { Lesson, SiteConfig, Topic } from '../types';
 import { resolveImageUrl } from '../lib/mediaUtils';
 import { SpotlightCard } from './SpotlightCard';
@@ -17,6 +17,7 @@ interface HomeViewProps {
   siteConfig: SiteConfig;
   topics: Topic[];
   lessons: Lesson[];
+  isTeacherAuthorized: boolean;
   onSelectTopic: (topicId: string) => void;
   onSelectLesson: (lessonId: string) => void;
   onOpenBannerEditor: () => void;
@@ -28,6 +29,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   siteConfig,
   topics,
   lessons,
+  isTeacherAuthorized,
   onSelectTopic,
   onSelectLesson,
   onOpenBannerEditor,
@@ -83,7 +85,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   return (
     <div>
-      {/* Interactive 3D Hero Stage — Zero-overlap flex architecture in blank state */}
+      {/* Interactive 3D Hero Stage — Strictly Read-Only for Students */}
       <section className="hero-section" aria-label="แบนเนอร์หลัก">
         <motion.div
           ref={heroRef}
@@ -141,15 +143,18 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <div />
               )}
 
-              <MagneticButton
-                id="btn-hero-edit-image"
-                type="button"
-                onClick={onOpenBannerEditor}
-                className="btn btn-glass btn-sm"
-              >
-                <ImagePlus size={15} strokeWidth={2} />
-                <span>{heroSrc ? 'เปลี่ยนลิงก์รูปภาพ' : 'เพิ่มลิงก์รูปภาพ'}</span>
-              </MagneticButton>
+              {/* Only visible to the signed-in teacher owner */}
+              {isTeacherAuthorized && (
+                <MagneticButton
+                  id="btn-hero-edit-image"
+                  type="button"
+                  onClick={onOpenBannerEditor}
+                  className="btn btn-glass btn-sm"
+                >
+                  <ImagePlus size={15} strokeWidth={2} />
+                  <span>{heroSrc ? 'เปลี่ยนลิงก์รูปภาพ' : 'เพิ่มลิงก์รูปภาพ'}</span>
+                </MagneticButton>
+              )}
             </div>
 
             {!heroSrc && (
@@ -160,10 +165,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   transition={{ duration: 4.2, repeat: Infinity, ease: 'easeInOut' }}
                   aria-hidden="true"
                 >
-                  <ImagePlus size={25} strokeWidth={1.7} />
+                  {isTeacherAuthorized ? (
+                    <ImagePlus size={25} strokeWidth={1.7} />
+                  ) : (
+                    <BookOpen size={25} strokeWidth={1.7} />
+                  )}
                 </motion.div>
                 <p className="blank-canvas-hint">
-                  พื้นที่แบนเนอร์หลัก • ฝากลิงก์รูปภาพได้ที่หน้าหลังบ้านคุณครู
+                  {isTeacherAuthorized
+                    ? 'พื้นที่แบนเนอร์หลัก • กดปุ่มเพิ่มลิงก์รูปภาพด้านบนเพื่ออัปเดต'
+                    : 'เลือกหัวข้อการสอนด้านล่างเพื่อเริ่มเรียนรู้'}
                 </p>
               </div>
             )}
@@ -243,7 +254,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                           <span className="blank-slot-index">
                             {String(topic.order || index + 1).padStart(2, '0')}
                           </span>
-                          <span className="blank-slot-label">พื้นที่รูปหัวข้อ</span>
+                          <span className="blank-slot-label">{topic.category || 'หัวข้อการสอน'}</span>
                         </div>
                       )}
                     </div>
@@ -313,7 +324,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                           <span className="blank-slot-index">
                             {String(lesson.order).padStart(2, '0')}
                           </span>
-                          <span className="blank-slot-label">พื้นที่รูปแบนเนอร์</span>
+                          <span className="blank-slot-label">สื่อการสอน</span>
                         </div>
                       )}
                       <span className="lesson-order-badge">บทที่ {lesson.order}</span>

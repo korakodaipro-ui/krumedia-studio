@@ -1963,6 +1963,104 @@ a {
   color: var(--ink-secondary);
 }
 
+.teacher-lock-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 0 24px;
+}
+
+.teacher-lock-card {
+  width: 100%;
+  max-width: 560px;
+  padding: 44px 36px;
+  border-radius: var(--radius-xl);
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 0 0 1px var(--glass-ring),
+    var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.sheet-tabs-preview {
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1px solid var(--glass-ring);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sheet-preview-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.sheet-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.sheet-tab-chip {
+  padding: 4px 11px;
+  border-radius: var(--radius-pill);
+  font-size: 0.8rem;
+  font-weight: 600;
+  border: 1px solid var(--glass-ring);
+  background: var(--bg-surface);
+  color: var(--ink-secondary);
+}
+
+.sheet-tab-chip.is-topic {
+  background: var(--accent-soft);
+  border-color: rgba(0, 113, 227, 0.22);
+  color: var(--accent);
+}
+
+.sheet-tab-chip.is-summary {
+  background: rgba(26, 143, 76, 0.12);
+  border-color: rgba(26, 143, 76, 0.24);
+  color: #1a8f4c;
+}
+
+[data-theme='dark'] .sheet-tab-chip.is-summary {
+  color: #4ade80;
+}
+
+.footer-teacher-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-tertiary);
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 200ms var(--ease-apple), background-color 200ms var(--ease-apple);
+}
+
+.footer-teacher-link:hover {
+  color: var(--ink-primary);
+  background: var(--bg-subtle);
+}
+
 .site-footer {
   max-width: 1120px;
   width: 100%;

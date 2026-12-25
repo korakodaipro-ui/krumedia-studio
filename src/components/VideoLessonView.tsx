@@ -16,6 +16,7 @@ interface VideoLessonViewProps {
   lesson: Lesson;
   topic?: Topic;
   siblingLessons: Lesson[];
+  isTeacherAuthorized: boolean;
   onBackToTopic: () => void;
   onSelectLesson: (lessonId: string) => void;
   onOpenAdminLessons: () => void;
@@ -26,6 +27,7 @@ export const VideoLessonView: React.FC<VideoLessonViewProps> = ({
   lesson,
   topic,
   siblingLessons,
+  isTeacherAuthorized,
   onBackToTopic,
   onSelectLesson,
   onOpenAdminLessons,
@@ -127,18 +129,22 @@ export const VideoLessonView: React.FC<VideoLessonViewProps> = ({
                   </div>
                 </div>
                 <p style={{ margin: 0, fontWeight: 700, fontSize: '1.05rem', color: 'var(--ink-primary)' }}>
-                  พื้นที่วิดีโอสื่อการสอน
+                  วิดีโอสื่อการสอน
                 </p>
                 <p style={{ margin: 0, fontSize: '0.92rem', color: 'var(--ink-tertiary)' }}>
-                  ยังไม่ได้เพิ่มลิงก์วิดีโอ (รองรับ YouTube, Google Drive, Vimeo หรือไฟล์ MP4)
+                  {isTeacherAuthorized
+                    ? 'ยังไม่ได้เพิ่มลิงก์วิดีโอ (รองรับ YouTube, Google Drive, Vimeo หรือไฟล์ MP4)'
+                    : 'ผู้สอนกำลังอัปเดตวิดีโอสำหรับบทเรียนนี้'}
                 </p>
-                <MagneticButton
-                  type="button"
-                  onClick={onOpenAdminLessons}
-                  className="btn btn-accent btn-sm"
-                >
-                  เพิ่มลิงก์วิดีโอที่หน้าหลังบ้าน
-                </MagneticButton>
+                {isTeacherAuthorized && (
+                  <MagneticButton
+                    type="button"
+                    onClick={onOpenAdminLessons}
+                    className="btn btn-accent btn-sm"
+                  >
+                    เพิ่มลิงก์วิดีโอที่หน้าหลังบ้าน
+                  </MagneticButton>
+                )}
               </div>
             )}
           </div>
@@ -158,7 +164,7 @@ export const VideoLessonView: React.FC<VideoLessonViewProps> = ({
 
             <h2 className="explanation-label">คำชี้แจง — ผู้เรียนได้รับอะไรบ้างจากการดู</h2>
             <p className="explanation-body">
-              {lesson.summary || 'ยังไม่ได้เพิ่มคำชี้แจงสำหรับบทเรียนนี้'}
+              {lesson.summary || 'ยังไม่มีคำชี้แจงเพิ่มเติมสำหรับบทเรียนนี้'}
             </p>
 
             {lesson.outcomes && lesson.outcomes.length > 0 && (

@@ -53,7 +53,7 @@ export const TopicDetailView: React.FC<TopicDetailViewProps> = ({
 
       {sortedLessons.length === 0 ? (
         <div className="empty-state">
-          <p>ยังไม่มีแบนเนอร์บทเรียนในหัวข้อนี้ สามารถเพิ่มได้จากหน้าหลังบ้านคุณครู</p>
+          <p>ยังไม่มีบทเรียนในหัวข้อนี้ในขณะนี้</p>
         </div>
       ) : (
         <div className="banners-grid">
@@ -86,7 +86,7 @@ export const TopicDetailView: React.FC<TopicDetailViewProps> = ({
                           <span className="blank-slot-index">
                             {String(lesson.order).padStart(2, '0')}
                           </span>
-                          <span className="blank-slot-label">พื้นที่รูปแบนเนอร์บทเรียน</span>
+                          <span className="blank-slot-label">แบนเนอร์บทเรียน</span>
                         </div>
                       )}
                       <span className="lesson-play-badge" aria-hidden="true">

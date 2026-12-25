@@ -41,6 +41,7 @@ export interface TeacherSettings {
   ownerId: string;
   appsScriptUrl: string;
   sheetName: string;
+  autoSync?: boolean;
   lastSyncedAt: string;
   updatedAt: string;
 }

@@ -35,6 +35,7 @@ rules_version = '2';
 //     ownerId: string (required, immutable, matches userId, 1..128)
 //     appsScriptUrl: string (required, empty or https://script.google.com/... URL, 0..1000)
 //     sheetName: string (required, 0..120)
+//     autoSync: bool (optional)
 //     lastSyncedAt: string (required, 0..64)
 //     updatedAt: string (required, 1..64)
 //
@@ -167,11 +168,12 @@ service cloud.firestore {
           'ownerId', 'appsScriptUrl', 'sheetName', 'lastSyncedAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'ownerId', 'appsScriptUrl', 'sheetName', 'lastSyncedAt', 'updatedAt'
+          'ownerId', 'appsScriptUrl', 'sheetName', 'autoSync', 'lastSyncedAt', 'updatedAt'
         ])
         && isValidString(data.ownerId, 1, 128)
         && isValidOptionalAppsScriptUrl(data.appsScriptUrl)
         && isValidString(data.sheetName, 0, 120)
+        && (!('autoSync' in data) || data.autoSync is bool)
         && isValidString(data.lastSyncedAt, 0, 64)
         && isValidString(data.updatedAt, 1, 64);
     }
