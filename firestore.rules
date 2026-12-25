@@ -1,0 +1,241 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - Collection siteConfig (ID: 'main') ->
+//     ownerId: string (required, immutable, 1..128)
+//     siteTitle: string (required, 1..120)
+//     siteSubtitle: string (required, 0..300)
+//     heroImageUrl: string (required, empty or http/https URL, 0..1000)
+//     heroCaption: string (required, 0..120)
+//     updatedAt: string (required, 1..64)
+// - Collection topics (ID: topicId) ->
+//     ownerId: string (required, immutable, 1..128)
+//     title: string (required, 1..120)
+//     subtitle: string (required, 0..300)
+//     bannerUrl: string (required, empty or http/https URL, 0..1000)
+//     category: string (required, 0..60)
+//     order: int (required, 0..999)
+//     createdAt: string (required, immutable, 1..64)
+//     updatedAt: string (required, 1..64)
+// - Collection lessons (ID: lessonId) ->
+//     ownerId: string (required, immutable, 1..128)
+//     topicId: string (required, no '/', must reference an existing topic owned by caller, 1..128)
+//     order: int (required, 1..999)
+//     bannerTitle: string (required, 1..160)
+//     bannerImageUrl: string (required, empty or http/https URL, 0..1000)
+//     videoTitle: string (required, 1..180)
+//     videoUrl: string (required, empty or http/https URL, 0..1000)
+//     summary: string (required, 0..3000)
+//     outcomes: list<string> (required, 0..10 strings, each 0..240 chars)
+//     duration: string (required, 0..30)
+//     featured: bool (required)
+//     createdAt: string (required, immutable, 1..64)
+//     updatedAt: string (required, 1..64)
+// - Collection teacherSettings (ID: userId) ->
+//     ownerId: string (required, immutable, matches userId, 1..128)
+//     appsScriptUrl: string (required, empty or https://script.google.com/... URL, 0..1000)
+//     sheetName: string (required, 0..120)
+//     lastSyncedAt: string (required, 0..64)
+//     updatedAt: string (required, 1..64)
+//
+// Access Matrix:
+// - siteConfig/main: get -> public (explicitly requested public teaching site, zero PII); list -> denied;
+//     create/update -> verified teacher admin (ownerId == request.auth.uid); delete -> denied.
+// - topics/{topicId}: get/list -> public (explicitly requested public curriculum, zero PII);
+//     create/update/delete -> verified teacher admin owning the document.
+// - lessons/{lessonId}: get/list -> public (explicitly requested public video lessons, zero PII);
+//     create/update -> verified teacher admin owning both lesson and referenced parent topicId; delete -> verified teacher admin owning the document.
+// - teacherSettings/{userId}: get -> owner only (request.auth.uid == userId); list -> denied;
+//     create/update/delete -> verified teacher admin who is also the document owner (userId == request.auth.uid).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated()
+        && request.auth.token.email == 'jiraphat202551@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalUrl(url) {
+      return url is string
+        && url.size() <= 1000
+        && (url == '' || url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isValidOptionalAppsScriptUrl(url) {
+      return url is string
+        && url.size() <= 1000
+        && (url == '' || url.matches("^https://script[.]google[.]com/.*"));
+    }
+
+    function isValidOutcomes(outcomes) {
+      return outcomes is list
+        && outcomes.size() <= 10
+        && (outcomes.size() <= 0 || isValidString(outcomes[0], 0, 240))
+        && (outcomes.size() <= 1 || isValidString(outcomes[1], 0, 240))
+        && (outcomes.size() <= 2 || isValidString(outcomes[2], 0, 240))
+        && (outcomes.size() <= 3 || isValidString(outcomes[3], 0, 240))
+        && (outcomes.size() <= 4 || isValidString(outcomes[4], 0, 240))
+        && (outcomes.size() <= 5 || isValidString(outcomes[5], 0, 240))
+        && (outcomes.size() <= 6 || isValidString(outcomes[6], 0, 240))
+        && (outcomes.size() <= 7 || isValidString(outcomes[7], 0, 240))
+        && (outcomes.size() <= 8 || isValidString(outcomes[8], 0, 240))
+        && (outcomes.size() <= 9 || isValidString(outcomes[9], 0, 240));
+    }
+
+    function isValidSiteConfig(data) {
+      return data.keys().hasAll([
+          'ownerId', 'siteTitle', 'siteSubtitle', 'heroImageUrl', 'heroCaption', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'siteTitle', 'siteSubtitle', 'heroImageUrl', 'heroCaption', 'updatedAt'
+        ])
+        && isValidString(data.ownerId, 1, 128)
+        && isValidString(data.siteTitle, 1, 120)
+        && isValidString(data.siteSubtitle, 0, 300)
+        && isValidOptionalUrl(data.heroImageUrl)
+        && isValidString(data.heroCaption, 0, 120)
+        && isValidString(data.updatedAt, 1, 64);
+    }
+
+    function isValidTopic(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'subtitle', 'bannerUrl', 'category', 'order', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'subtitle', 'bannerUrl', 'category', 'order', 'createdAt', 'updatedAt'
+        ])
+        && isValidString(data.ownerId, 1, 128)
+        && isValidString(data.title, 1, 120)
+        && isValidString(data.subtitle, 0, 300)
+        && isValidOptionalUrl(data.bannerUrl)
+        && isValidString(data.category, 0, 60)
+        && data.order is int
+        && data.order >= 0
+        && data.order <= 999
+        && isValidString(data.createdAt, 1, 64)
+        && isValidString(data.updatedAt, 1, 64);
+    }
+
+    function isValidLesson(data) {
+      return data.keys().hasAll([
+          'ownerId', 'topicId', 'order', 'bannerTitle', 'bannerImageUrl',
+          'videoTitle', 'videoUrl', 'summary', 'outcomes', 'duration',
+          'featured', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'topicId', 'order', 'bannerTitle', 'bannerImageUrl',
+          'videoTitle', 'videoUrl', 'summary', 'outcomes', 'duration',
+          'featured', 'createdAt', 'updatedAt'
+        ])
+        && isValidString(data.ownerId, 1, 128)
+        && isValidString(data.topicId, 1, 128)
+        && !data.topicId.matches(".*/.*")
+        && data.order is int
+        && data.order >= 1
+        && data.order <= 999
+        && isValidString(data.bannerTitle, 1, 160)
+        && isValidOptionalUrl(data.bannerImageUrl)
+        && isValidString(data.videoTitle, 1, 180)
+        && isValidOptionalUrl(data.videoUrl)
+        && isValidString(data.summary, 0, 3000)
+        && isValidOutcomes(data.outcomes)
+        && isValidString(data.duration, 0, 30)
+        && data.featured is bool
+        && isValidString(data.createdAt, 1, 64)
+        && isValidString(data.updatedAt, 1, 64);
+    }
+
+    function isValidTeacherSettings(data) {
+      return data.keys().hasAll([
+          'ownerId', 'appsScriptUrl', 'sheetName', 'lastSyncedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'appsScriptUrl', 'sheetName', 'lastSyncedAt', 'updatedAt'
+        ])
+        && isValidString(data.ownerId, 1, 128)
+        && isValidOptionalAppsScriptUrl(data.appsScriptUrl)
+        && isValidString(data.sheetName, 0, 120)
+        && isValidString(data.lastSyncedAt, 0, 64)
+        && isValidString(data.updatedAt, 1, 64);
+    }
+
+    match /siteConfig/{configId} {
+      allow get: if configId == 'main';
+      allow list: if false;
+      allow create: if configId == 'main'
+        && isAdmin()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidSiteConfig(request.resource.data);
+      allow update: if configId == 'main'
+        && isAdmin()
+        && resource.data.ownerId == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId'])
+        && isValidSiteConfig(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /topics/{topicId} {
+      allow get, list: if true;
+      allow create: if isAdmin()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidTopic(request.resource.data);
+      allow update: if isAdmin()
+        && resource.data.ownerId == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidTopic(request.resource.data);
+      allow delete: if isAdmin()
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /lessons/{lessonId} {
+      allow get, list: if true;
+      allow create: if isAdmin()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidLesson(request.resource.data)
+        && exists(/databases/$(database)/documents/topics/$(request.resource.data.topicId))
+        && get(/databases/$(database)/documents/topics/$(request.resource.data.topicId)).data.ownerId == request.auth.uid;
+      allow update: if isAdmin()
+        && resource.data.ownerId == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidLesson(request.resource.data)
+        && exists(/databases/$(database)/documents/topics/$(request.resource.data.topicId))
+        && get(/databases/$(database)/documents/topics/$(request.resource.data.topicId)).data.ownerId == request.auth.uid;
+      allow delete: if isAdmin()
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /teacherSettings/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isAdmin()
+        && request.resource.data.ownerId == userId
+        && isValidTeacherSettings(request.resource.data);
+      allow update: if isOwner(userId)
+        && isAdmin()
+        && resource.data.ownerId == userId
+        && areImmutableFieldsUnchanged(['ownerId'])
+        && isValidTeacherSettings(request.resource.data);
+      allow delete: if isOwner(userId)
+        && isAdmin()
+        && resource.data.ownerId == userId;
+    }
+  }
+}
