@@ -4,11 +4,8 @@ export interface ParsedVideo {
   originalUrl: string;
 }
 
-/**
- * Validates that a URL is either empty or an http/https URL, blocking javascript: or data: protocols.
- */
 export function isSafeMediaUrl(url: string): boolean {
-  const trimmed = url.trim();
+  const trimmed = (url || '').trim();
   if (!trimmed) return true;
   try {
     const parsed = new URL(trimmed);
@@ -18,30 +15,6 @@ export function isSafeMediaUrl(url: string): boolean {
   }
 }
 
-/**
- * Normalizes an image link (including Google Drive share links) into a directly displayable URL.
- * Returns empty string when no valid image URL has been set by the teacher.
- */
-export function resolveImageUrl(rawUrl: string): string {
-  const trimmed = (rawUrl || '').trim();
-  if (!trimmed || !isSafeMediaUrl(trimmed)) return '';
-
-  const driveFileMatch = trimmed.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
-  if (driveFileMatch?.[1]) {
-    return `https://drive.google.com/thumbnail?id=${driveFileMatch[1]}&sz=w1600`;
-  }
-
-  const driveIdMatch = trimmed.match(/drive\.google\.com\/(?:open|uc)\?(?:.*&)?id=([a-zA-Z0-9_-]+)/);
-  if (driveIdMatch?.[1]) {
-    return `https://drive.google.com/thumbnail?id=${driveIdMatch[1]}&sz=w1600`;
-  }
-
-  return trimmed;
-}
-
-/**
- * Parses YouTube, Google Drive, Vimeo, or direct MP4/WebM links into embeddable players.
- */
 export function parseVideoUrl(rawUrl: string): ParsedVideo {
   const trimmed = (rawUrl || '').trim();
   if (!trimmed || !isSafeMediaUrl(trimmed)) {
